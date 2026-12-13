@@ -1,0 +1,215 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  USER
+}
+
+enum Status {
+  ACTIVE
+  INACTIVE
+  PENDING
+}
+
+model User {
+  id Int @id @default(autoincrement())
+
+  // Registration fields
+  name     String
+  email    String @unique
+  password String
+
+  // Profile fields
+  phone    String?
+  address  String?
+  jobTitle String?
+  bio      String?
+
+  // Account fields
+  role   Role   @default(USER)
+  status Status @default(ACTIVE)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Project and ticket relations
+  projectMembers ProjectMember[]
+  tickets        Ticket[]        @relation("UserTicket")
+  sentMessages   TicketMessage[] @relation("TicketSender")
+
+  // Notifications
+  notifications Notification[] @relation("UserNotifications")
+
+  // User settings
+  emailNotifications  Boolean @default(true)
+  projectStatusAlerts Boolean @default(true)
+  compactDensity      Boolean @default(false)
+
+  // Owner and Admin communication
+  sentMessagesToAdmin Message[] @relation("MessageSender")
+  receivedMessages    Message[] @relation("MessageRecipient")
+}
+
+// 2 project model
+
+enum ProjectStatus {
+  panding
+  in_progress
+  completed
+  approved
+}
+
+enum ProjectPriority {
+  low
+  medium
+  high
+}
+
+model Project {
+  id             Int             @id @default(autoincrement())
+  title          String
+  description    String?
+  status         ProjectStatus   @default(panding)
+  priority       ProjectPriority @default(medium)
+  completionNote String?
+  adminFeedback  String?
+  startDate      DateTime?
+  dueDate        DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  members ProjectMember[]
+}
+
+model ProjectMember {
+  id         Int      @id @default(autoincrement())
+  projectId  Int
+  userId     Int
+  assignedAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+}
+
+enum TicketStatus {
+  open
+  in_progress
+  waiting_for_user
+  resolved
+  close
+}
+
+enum TicketPriority {
+  low
+  medium
+  high
+}
+
+model Ticket {
+  id          Int            @id @default(autoincrement())
+  subject     String
+  description String
+  priority    TicketPriority @default(medium)
+  status      TicketStatus   @default(open)
+
+  userId Int
+  user   User @relation("UserTicket", fields: [userId], references: [id])
+
+  messages  TicketMessage[]
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+}
+
+model TicketMessage {
+  id      Int    @id @default(autoincrement())
+  message String
+
+  ticketId Int
+  ticket   Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  senderId Int
+  sender   User @relation("TicketSender", fields: [senderId], references: [id])
+
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id      Int     @id @default(autoincrement())
+  title   String
+  message String
+  isRead  Boolean @default(false)
+
+  userId Int
+  user   User @relation("UserNotifications", fields: [userId], references: [id])
+
+  createdAt DateTime @default(now())
+}
+
+model Message {
+  id      Int    @id @default(autoincrement())
+  subject String
+  content String @db.Text
+
+  senderId    Int
+  recipientId Int
+
+  replyToId Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sender    User @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient User @relation("MessageRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  replyTo Message?  @relation("MessageReplies", fields: [replyToId], references: [id], onDelete: Cascade)
+  replies Message[] @relation("MessageReplies")
+
+  @@index([senderId])
+  @@index([recipientId])
+  @@index([replyToId])
+}
+
+// owner permission
+
+model RolePermission {
+  id        Int      @id @default(autoincrement())
+  role      Role
+  module    String
+  enabled   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([role, module])
+  @@index([role])
+}
+
+// owner audislog
+
+model AuditLog {
+  id          Int      @id @default(autoincrement())
+  userId      Int?
+  userName    String
+  userEmail   String
+  role        Role
+  action      String
+  module      String
+  description String
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+  @@index([module])
+  @@index([createdAt])
+}

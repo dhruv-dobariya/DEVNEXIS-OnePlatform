@@ -1,0 +1,7 @@
+{
+  "platformName": "DEVNEXIS OnePlatform",
+  "supportEmail": "support@devnexis.co.uk",
+  "registrationEnabled": true,
+  "emailNotifications": true,
+  "maintenanceMode": false
+}
